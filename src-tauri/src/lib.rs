@@ -1,0 +1,43 @@
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+#[tauri::command]
+fn toggle_ai_panel(app: AppHandle) -> Result<(), String> {
+    app.emit("toggle-ai-panel", ())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn retry_ai_load(app: AppHandle) -> Result<(), String> {
+    app.emit("retry-ai-load", ())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle();
+            handle
+                .plugin(
+                    tauri_plugin_global_shortcut::Builder::new()
+                        .with_handler(|app, _, event| {
+                            if event.state == ShortcutState::Pressed {
+                                let _ = app.emit("toggle-ai-panel", ());
+                            }
+                        })
+                        .build(),
+                )
+                .map_err(|error| error.to_string())?;
+
+            handle
+                .global_shortcut()
+                .register(Shortcut::new(Some(Modifiers::ALT), Code::Space))
+                .map_err(|error| error.to_string())?;
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![toggle_ai_panel, retry_ai_load])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
