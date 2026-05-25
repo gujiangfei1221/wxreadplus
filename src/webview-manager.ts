@@ -10,6 +10,10 @@ import {
   READING_LOAD_TIMEOUT_MS,
   READING_URL,
   READING_WEBVIEW_LABEL,
+  READING_ZOOM_DEFAULT,
+  READING_ZOOM_MAX,
+  READING_ZOOM_MIN,
+  READING_ZOOM_STEP,
 } from "./constants";
 import { isMacLikePlatform, makeDataStoreIdentifier } from "./runtime";
 import {
@@ -19,6 +23,7 @@ import {
   aiLoadState,
   readingErrorMessage,
   readingLoadState,
+  readingZoom,
 } from "./state";
 import type { Rect } from "./layout";
 
@@ -78,6 +83,8 @@ async function applyBounds(webview: Webview, bounds: Rect) {
 function markReadingReady() {
   readingLoadState.value = "ready";
   readingErrorMessage.value = null;
+  // Re-apply zoom level after the webview becomes ready (also covers reload).
+  void applyReadingZoom(readingZoom.value).catch(() => undefined);
 }
 
 function markReadingFailure(message: string) {
@@ -310,4 +317,41 @@ export async function destroyWebviews() {
   aiInstanceToken.value = null;
   aiLoadState.value = "idle";
   aiErrorMessage.value = null;
+}
+
+function clampZoom(value: number): number {
+  if (Number.isNaN(value)) {
+    return READING_ZOOM_DEFAULT;
+  }
+  if (value < READING_ZOOM_MIN) {
+    return READING_ZOOM_MIN;
+  }
+  if (value > READING_ZOOM_MAX) {
+    return READING_ZOOM_MAX;
+  }
+  // Round to 2 decimals to keep the value tidy.
+  return Math.round(value * 100) / 100;
+}
+
+async function applyReadingZoom(level: number) {
+  if (!readingWebview) {
+    return;
+  }
+  try {
+    await readingWebview.setZoom(level);
+  } catch (error) {
+    console.error("Failed to set reading zoom:", error);
+  }
+}
+
+export async function adjustReadingZoom(direction: "in" | "out") {
+  const next = clampZoom(
+    readingZoom.value +
+      (direction === "in" ? READING_ZOOM_STEP : -READING_ZOOM_STEP),
+  );
+  if (next === readingZoom.value) {
+    return;
+  }
+  readingZoom.value = next;
+  await applyReadingZoom(next);
 }

@@ -13,6 +13,18 @@ fn retry_ai_load(app: AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn zoom_in_reading(app: AppHandle) -> Result<(), String> {
+    app.emit("zoom-reading", "in")
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn zoom_out_reading(app: AppHandle) -> Result<(), String> {
+    app.emit("zoom-reading", "out")
+        .map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -37,7 +49,12 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![toggle_ai_panel, retry_ai_load])
+        .invoke_handler(tauri::generate_handler![
+            toggle_ai_panel,
+            retry_ai_load,
+            zoom_in_reading,
+            zoom_out_reading
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

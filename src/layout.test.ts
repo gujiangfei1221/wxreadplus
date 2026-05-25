@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { deriveLayoutFrames, getPaneRatios } from "./layout";
+import { deriveLayoutFrames, getPaneRatios, getPanelWidthPercent } from "./layout";
 
 describe("layout", () => {
   it("keeps pane ratios and pixel bounds stable", () => {
@@ -11,7 +11,7 @@ describe("layout", () => {
         fc.boolean(),
         (width, height, panelVisible) => {
           const layout = deriveLayoutFrames(width, height, panelVisible);
-          const ratios = getPaneRatios(panelVisible);
+          const ratios = getPaneRatios(panelVisible, width, height);
 
           expect(ratios.reading + ratios.panel).toBe(100);
           expect(layout.reading.width + layout.panel.width).toBe(width);
@@ -24,8 +24,9 @@ describe("layout", () => {
           expect(layout.button.y + layout.button.height).toBeLessThanOrEqual(height);
 
           if (panelVisible) {
-            expect(ratios.reading).toBe(65);
-            expect(ratios.panel).toBe(35);
+            const expectedPanel = getPanelWidthPercent(width, height);
+            expect(ratios.panel).toBe(expectedPanel);
+            expect(ratios.reading).toBe(100 - expectedPanel);
             expect(layout.panel.width).toBeGreaterThan(0);
           } else {
             expect(ratios.reading).toBe(100);
@@ -36,5 +37,12 @@ describe("layout", () => {
       ),
       { numRuns: 100 },
     );
+  });
+
+  it("uses a wider panel ratio in portrait orientation", () => {
+    expect(getPanelWidthPercent(1080, 1920)).toBe(80);
+    expect(getPanelWidthPercent(1920, 1080)).toBe(70);
+    // Square viewports fall on the landscape side.
+    expect(getPanelWidthPercent(1000, 1000)).toBe(70);
   });
 });

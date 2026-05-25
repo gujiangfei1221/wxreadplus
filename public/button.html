@@ -7,17 +7,20 @@
     <style>
       html,
       body {
-        width: 44px;
-        height: 44px;
+        width: 100%;
+        height: 100%;
         margin: 0;
+        padding: 0;
         overflow: hidden;
         background: transparent;
       }
 
       body {
         display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
+        gap: 6px;
         font-family:
           Inter,
           ui-sans-serif,
@@ -35,24 +38,56 @@
         width: 44px;
         height: 44px;
         padding: 0;
-        border: 1px solid rgba(148, 163, 184, 0.3);
+        border: 1px solid rgba(148, 163, 184, 0.28);
         border-radius: 8px;
-        background: #0f766e;
-        color: #ffffff;
+        background: rgba(12, 18, 32, 0.55);
+        color: #e5eef8;
         cursor: pointer;
-        box-shadow: 0 10px 24px rgba(15, 118, 110, 0.28);
+        box-shadow: 0 6px 14px rgba(2, 6, 23, 0.2);
+        opacity: 0.5;
         -webkit-appearance: none;
+        transition:
+          opacity 140ms ease,
+          background 140ms ease,
+          border-color 140ms ease,
+          transform 80ms ease;
       }
 
       button:hover {
-        background: #0d9488;
-        border-color: rgba(20, 184, 166, 0.82);
+        opacity: 1;
+        border-color: rgba(20, 184, 166, 0.85);
+        background: rgba(12, 18, 32, 0.95);
       }
 
-      span {
+      button:active {
+        transform: scale(0.94);
+      }
+
+      #ai-button {
+        background: rgba(15, 118, 110, 0.6);
+        border-color: rgba(20, 184, 166, 0.55);
+        box-shadow: 0 6px 16px rgba(15, 118, 110, 0.22);
+      }
+
+      #ai-button:hover {
+        background: rgba(13, 148, 136, 0.95);
+      }
+
+      #ai-button span {
         font-size: 15px;
         font-weight: 700;
         line-height: 1;
+        color: #ffffff;
+      }
+
+      .icon {
+        width: 20px;
+        height: 20px;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
       }
     </style>
   </head>
@@ -60,14 +95,41 @@
     <button id="ai-button" type="button" aria-label="打开 AI 面板" title="打开 AI 面板">
       <span>AI</span>
     </button>
+    <button id="zoom-in-button" type="button" aria-label="放大" title="放大">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <line x1="11" y1="8" x2="11" y2="14" />
+        <line x1="8" y1="11" x2="14" y2="11" />
+        <line x1="16.5" y1="16.5" x2="21" y2="21" />
+      </svg>
+    </button>
+    <button id="zoom-out-button" type="button" aria-label="缩小" title="缩小">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <line x1="8" y1="11" x2="14" y2="11" />
+        <line x1="16.5" y1="16.5" x2="21" y2="21" />
+      </svg>
+    </button>
     <script>
-      document.getElementById("ai-button").addEventListener("click", async () => {
+      const invoke = window.__TAURI_INTERNALS__?.invoke;
+
+      async function call(command) {
         try {
-          await window.__TAURI_INTERNALS__.invoke("toggle_ai_panel");
+          await invoke?.(command);
         } catch (error) {
-          console.error("Failed to toggle AI panel:", error);
+          console.error("Command failed:", command, error);
         }
-      });
+      }
+
+      document
+        .getElementById("ai-button")
+        .addEventListener("click", () => call("toggle_ai_panel"));
+      document
+        .getElementById("zoom-in-button")
+        .addEventListener("click", () => call("zoom_in_reading"));
+      document
+        .getElementById("zoom-out-button")
+        .addEventListener("click", () => call("zoom_out_reading"));
     </script>
   </body>
 </html>

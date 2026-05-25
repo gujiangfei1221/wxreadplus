@@ -16,6 +16,7 @@ import {
   readingLoadState,
 } from "./state";
 import {
+  adjustReadingZoom,
   destroyWebviews,
   reloadAiWebview,
   reloadReadingWebview,
@@ -44,8 +45,55 @@ function App() {
 
     updateViewport();
     window.addEventListener("resize", updateViewport);
-    return () => window.removeEventListener("resize", updateViewport);
-  }, []);
+
+    // Also listen to orientation changes explicitly. On some devices the
+    // resize event from `window` fires before the layout has settled; the
+    // orientationchange / matchMedia events give us a second chance to sync.
+    const orientationMedia = window.matchMedia?.("(orientation: portrait)");
+    const onOrientationMedia = () => updateViewport();
+    orientationMedia?.addEventListener?.("change", onOrientationMedia);
+    window.addEventListener("orientationchange", updateViewport);
+
+    // Schedule a few delayed re-syncs after a resize/rotation to capture the
+    // final dimensions once the OS finishes its animation.
+    const debouncedRefresh = () => {
+      window.setTimeout(updateViewport, 120);
+      window.setTimeout(updateViewport, 360);
+    };
+    window.addEventListener("resize", debouncedRefresh);
+    window.addEventListener("orientationchange", debouncedRefresh);
+
+    // Tauri-side window resize event. This fires on logical resizes coming
+    // from the OS (e.g. Surface tablet mode rotation) even when the inner
+    // HTML viewport hasn't fully updated yet.
+    let unlistenResized: (() => void) | undefined;
+    let disposed = false;
+    if (windowHandle) {
+      void windowHandle
+        .onResized(() => {
+          updateViewport();
+          debouncedRefresh();
+        })
+        .then((unlisten) => {
+          if (disposed) {
+            unlisten();
+          } else {
+            unlistenResized = unlisten;
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("resize", updateViewport);
+      window.removeEventListener("resize", debouncedRefresh);
+      window.removeEventListener("orientationchange", updateViewport);
+      window.removeEventListener("orientationchange", debouncedRefresh);
+      orientationMedia?.removeEventListener?.("change", onOrientationMedia);
+      unlistenResized?.();
+    };
+  }, [windowHandle]);
 
   const layout = useMemo(
     () => deriveLayoutFrames(viewport.width, viewport.height, panelVisible.value),
@@ -84,6 +132,7 @@ function App() {
 
     let unlistenToggle: (() => void) | undefined;
     let unlistenRetry: (() => void) | undefined;
+    let unlistenZoom: (() => void) | undefined;
     let disposed = false;
 
     void (async () => {
@@ -100,9 +149,15 @@ function App() {
         void reloadAiWebview(windowHandle, currentLayout.panel);
       });
 
+      unlistenZoom = await listen<string>("zoom-reading", (event) => {
+        const direction = event.payload === "out" ? "out" : "in";
+        void adjustReadingZoom(direction);
+      });
+
       if (disposed) {
         unlistenToggle?.();
         unlistenRetry?.();
+        unlistenZoom?.();
       }
     })();
 
@@ -110,6 +165,7 @@ function App() {
       disposed = true;
       unlistenToggle?.();
       unlistenRetry?.();
+      unlistenZoom?.();
     };
   }, [windowHandle]);
 
@@ -153,12 +209,14 @@ function App() {
     <main class="app-shell">
       <ReadingView
         fullWidth={readingFullWidth.value}
+        widthPercent={layout.ratios.reading}
         loadingState={readingLoadState.value}
         errorMessage={readingErrorMessage.value}
         onRetry={retryReading}
       />
       <AIPanel
         visible={panelVisible.value}
+        widthPercent={layout.ratios.panel}
         loadingState={aiLoadState.value}
         errorMessage={aiErrorMessage.value}
         onRetry={retryAiPanel}
