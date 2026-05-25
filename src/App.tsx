@@ -6,6 +6,7 @@ import { AIButton } from "./components/AIButton";
 import { AIPanel } from "./components/AIPanel";
 import { ReadingView } from "./components/ReadingView";
 import { deriveLayoutFrames } from "./layout";
+import { saveReadingUrl } from "./reading-preferences";
 import { isTauriRuntime } from "./runtime";
 import {
   aiErrorMessage,
@@ -166,6 +167,30 @@ function App() {
       unlistenToggle?.();
       unlistenRetry?.();
       unlistenZoom?.();
+    };
+  }, [windowHandle]);
+
+  useEffect(() => {
+    if (!windowHandle) {
+      return undefined;
+    }
+
+    const saveCurrentReadingUrl = () => {
+      void invoke<string | null>("current_reading_url")
+        .then((url) => {
+          if (url) {
+            saveReadingUrl(url);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    saveCurrentReadingUrl();
+    const timer = window.setInterval(saveCurrentReadingUrl, 2_000);
+
+    return () => {
+      window.clearInterval(timer);
+      saveCurrentReadingUrl();
     };
   }, [windowHandle]);
 

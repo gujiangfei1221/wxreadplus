@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[tauri::command]
@@ -22,6 +22,18 @@ fn zoom_in_reading(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn zoom_out_reading(app: AppHandle) -> Result<(), String> {
     app.emit("zoom-reading", "out")
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn current_reading_url(app: AppHandle) -> Result<Option<String>, String> {
+    let Some(webview) = app.get_webview("reading-webview") else {
+        return Ok(None);
+    };
+
+    webview
+        .url()
+        .map(|url| Some(url.to_string()))
         .map_err(|error| error.to_string())
 }
 
@@ -53,7 +65,8 @@ pub fn run() {
             toggle_ai_panel,
             retry_ai_load,
             zoom_in_reading,
-            zoom_out_reading
+            zoom_out_reading,
+            current_reading_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

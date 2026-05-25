@@ -8,13 +8,14 @@ import {
   AI_URL,
   AI_WEBVIEW_LABEL,
   READING_LOAD_TIMEOUT_MS,
-  READING_URL,
   READING_WEBVIEW_LABEL,
-  READING_ZOOM_DEFAULT,
-  READING_ZOOM_MAX,
-  READING_ZOOM_MIN,
   READING_ZOOM_STEP,
 } from "./constants";
+import {
+  clampReadingZoom,
+  getSavedReadingUrl,
+  saveReadingZoom,
+} from "./reading-preferences";
 import { isMacLikePlatform, makeDataStoreIdentifier } from "./runtime";
 import {
   aiCreated,
@@ -200,7 +201,7 @@ export async function syncReadingWebview(windowHandle: Window, bounds: Rect) {
   readingLoadState.value = "loading";
   readingErrorMessage.value = null;
   readingWebview = new Webview(windowHandle, READING_WEBVIEW_LABEL, {
-    url: READING_URL,
+    url: getSavedReadingUrl(),
     ...webviewOptions("reading", bounds),
   });
   registerReadingLifecycle(readingWebview);
@@ -319,20 +320,6 @@ export async function destroyWebviews() {
   aiErrorMessage.value = null;
 }
 
-function clampZoom(value: number): number {
-  if (Number.isNaN(value)) {
-    return READING_ZOOM_DEFAULT;
-  }
-  if (value < READING_ZOOM_MIN) {
-    return READING_ZOOM_MIN;
-  }
-  if (value > READING_ZOOM_MAX) {
-    return READING_ZOOM_MAX;
-  }
-  // Round to 2 decimals to keep the value tidy.
-  return Math.round(value * 100) / 100;
-}
-
 async function applyReadingZoom(level: number) {
   if (!readingWebview) {
     return;
@@ -345,7 +332,7 @@ async function applyReadingZoom(level: number) {
 }
 
 export async function adjustReadingZoom(direction: "in" | "out") {
-  const next = clampZoom(
+  const next = clampReadingZoom(
     readingZoom.value +
       (direction === "in" ? READING_ZOOM_STEP : -READING_ZOOM_STEP),
   );
@@ -353,5 +340,6 @@ export async function adjustReadingZoom(direction: "in" | "out") {
     return;
   }
   readingZoom.value = next;
+  saveReadingZoom(next);
   await applyReadingZoom(next);
 }
